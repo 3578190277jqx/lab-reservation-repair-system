@@ -55,17 +55,26 @@ export function useAssistantConversation({ session, request, navigate }) {
     const v = ++version, identity = { ...session() }
     const abort = new AbortController(); controller = abort
     busy.value = true; error.value = ''; cancelNavigation()
-    update(context.id, { retryable: false, loading: true })
+    update(context.id, { retryable: false, loading: true, traceId: '' })
+    let traceId = ''
     try {
-      const response = await request({ url: '/assistant/ask', method: 'post', data: { question: context.question, history: context.history }, timeout: 20000, silent: true, signal: abort.signal })
+      const response = await request({
+        url: '/assistant/ask',
+        method: 'post',
+        data: { question: context.question, history: context.history },
+        timeout: 20000,
+        silent: true,
+        signal: abort.signal,
+        onTraceId: value => { if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value)) traceId = value },
+      })
       if (!current(v, identity)) return
       const answer = readAssistantAnswer(response)
-      update(context.id, { ...answer, loading: false })
+      update(context.id, { ...answer, loading: false, traceId })
       retryContext = answer.retryable ? context : null
       if (!preserveDraft && question.value.trim() === context.question) question.value = ''
     } catch (e) {
       if (!current(v, identity)) return
-      update(context.id, { mode: 'error', answer: e.message || '发送失败，请稍后重试', retryable: true, loading: false })
+      update(context.id, { mode: 'error', answer: e.message || '发送失败，请稍后重试', retryable: true, loading: false, traceId })
       retryContext = context
     } finally { if (current(v, identity)) { busy.value = false; controller = null } }
   }

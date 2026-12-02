@@ -26,6 +26,14 @@ async function copy(id) {
   try { await copyText(item.answer); if (messages.value.some(message => message.id === id)) copiedId.value = id }
   catch (e) { ElMessage.warning(e.message) }
 }
+async function copyTrace(traceId) {
+  try {
+    await copyText(traceId)
+    ElMessage.success('请求编号已复制')
+  } catch (error) {
+    ElMessage.warning(error.message)
+  }
+}
 </script>
 <template>
   <div class="page-stack assistant-page">
@@ -36,7 +44,7 @@ async function copy(id) {
     <section class="surface-card assistant-box">
       <el-alert :title="enabled === true ? '问题和最近3轮问答将发送到云端模型，请勿输入密码、验证码或个人敏感信息。' : enabled === false ? '文字模型尚未启用，操作指南和快捷跳转仍可使用。' : '正在确认模型状态，快捷操作可直接使用。'" type="info" :closable="false" />
       <div class="quick-questions"><el-button v-for="item in suggestions" :key="item" :disabled="busy" @click="ask(item)">{{ item }}</el-button></div>
-      <AssistantMessages :messages="messages" :can-retry="canRetry" :copied-id="copiedId" @go="go" @retry="retry" @copy="copy" />
+      <AssistantMessages :messages="messages" :can-retry="canRetry" :copied-id="copiedId" @go="go" @retry="retry" @copy="copy" @copy-trace="copyTrace" />
       <div v-if="pending" class="navigation-notice" role="status"><strong>{{ pending.seconds }} 秒后打开：{{ pending.label }}</strong><p>{{ pending.hint }}</p><div class="navigation-actions"><el-button type="primary" @click="go(pending.code)">立即前往</el-button><el-button @click="cancelNavigation">留在这里</el-button></div></div>
       <AssistantComposer v-model="question" :busy="busy" :error="error" @send="ask()" @clear="clear" @edit="cancelNavigation" />
       <p class="page-description">导航请求会在3秒后打开页面，可以选择“留在这里”。预约与工单仍由你确认提交。</p>

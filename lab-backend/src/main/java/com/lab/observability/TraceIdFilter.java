@@ -23,7 +23,9 @@ public class TraceIdFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                   FilterChain chain) throws ServletException, IOException {
-        String supplied = request.getHeader("X-Trace-Id");
+        // Assistant evidence must not be grouped under an identifier chosen by the caller.
+        String supplied = request.getServletPath().startsWith("/assistant/")
+                ? null : request.getHeader("X-Trace-Id");
         String traceId = supplied != null && SAFE_ID.matcher(supplied).matches()
                 ? supplied : UUID.randomUUID().toString().replace("-", "");
         MDC.put("traceId", traceId);

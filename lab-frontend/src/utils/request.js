@@ -54,6 +54,7 @@ function fail(message, code, status, config = {}, cause) {
 request.interceptors.response.use(
   async (response) => {
     const { config, status, data } = response
+    config.onTraceId?.(response.headers?.['x-trace-id'])
     const isBlob = typeof Blob !== 'undefined' && data instanceof Blob
     const jsonBlob = isBlob && /json/i.test(data.type || response.headers['content-type'] || '')
     if (config.responseType === 'blob' && isBlob && !jsonBlob && status >= 200 && status < 300) {
@@ -89,6 +90,7 @@ request.interceptors.response.use(
     if (error instanceof ApiError)
       return fail(error.message, error.code, error.status, error.config, error)
     const config = error.config || {}
+    config.onTraceId?.(error.response?.headers?.['x-trace-id'])
     const status = error.response?.status || 0
     const payload = await readPayload(error.response?.data)
     const fallback =

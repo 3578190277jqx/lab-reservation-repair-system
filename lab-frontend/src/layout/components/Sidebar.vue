@@ -35,6 +35,9 @@ const menus = computed(() => [
   ...(user.isManager ? [{ path: '/stats', label: '统计分析', icon: DataAnalysis }] : []),
   ...(user.isAdmin ? [{ path: '/users', label: '用户管理', icon: User }] : []),
   ...(user.isAdmin ? [{ path: '/operation-logs', label: '操作审计', icon: DocumentChecked }] : []),
+  ...(user.isAdmin
+    ? [{ path: '/assistant-diagnostics', label: 'AI 运维诊断', icon: Monitor }]
+    : []),
   { path: '/assistant', label: '操作助手', icon: ChatDotRound, DocumentChecked },
 ])
 </script>

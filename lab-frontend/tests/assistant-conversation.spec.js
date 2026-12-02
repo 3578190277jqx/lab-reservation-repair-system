@@ -11,7 +11,7 @@ function setup() {
   const request = config => {
     if (config.url.endsWith('/options')) return Promise.resolve({ enabled: true })
     calls.push(config.data)
-    return new Promise((resolve, reject) => waiting.push({ resolve, reject }))
+    return new Promise((resolve, reject) => waiting.push({ resolve, reject, onTraceId: config.onTraceId }))
   }
   const navigate = vi.fn(), scope = effectScope(); scopes.push(scope)
   const c = scope.run(() => useAssistantConversation({ session: () => identity, request, navigate }))
@@ -58,6 +58,21 @@ describe('bounded assistant conversation', () => {
     await ask('第一问', 'unavailable', '系统指南'); expect(c.canRetry.value).toBe(true)
     await ask('第二问', 'guide', '系统指南'); expect(c.canRetry.value).toBe(false)
     expect(calls[1].history).toEqual([])
+  })
+  it('keeps the failed request number and clears it before retrying', async () => {
+    const { c, waiting } = setup()
+    let pending = c.ask('怎样整理报修描述')
+    waiting.at(-1).onTraceId('first-attempt')
+    waiting.at(-1).reject(new Error('请求失败'))
+    await pending
+    expect(c.messages.value.at(-1).traceId).toBe('first-attempt')
+
+    pending = c.retry()
+    expect(c.messages.value.at(-1).traceId).toBe('')
+    waiting.at(-1).onTraceId('second-attempt')
+    waiting.at(-1).resolve({ mode: 'model', answer: '请记录设备故障现象' })
+    await pending
+    expect(c.messages.value.at(-1).traceId).toBe('second-attempt')
   })
   it('navigation still bypasses model and countdown can be cancelled', async () => {
     vi.useFakeTimers(); const { c, calls, navigate } = setup()
