@@ -4,12 +4,14 @@ import com.lab.vo.AssistantAnswer;
 import com.lab.dto.AssistantTurn;
 import com.lab.common.BusinessException;
 import com.lab.common.ResultCode;
+import com.lab.observability.AssistantTelemetry;
 import com.fasterxml.jackson.databind.*;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.*;
 import org.springframework.web.client.RestTemplate;
 import java.net.URI;
+import java.net.SocketTimeoutException;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 /** 无状态助手，不读取业务库、不执行工具。无新模型进程或额外容器。 */
@@ -29,9 +31,17 @@ public class AssistantService {
   if(!validText(question,1000) || (history!=null && (history.size()>3 || history.stream().anyMatch(t->t==null || !validText(t.getQuestion(),1000) || !validText(t.getAnswer(),3000)))))
    throw new BusinessException(ResultCode.BAD_REQUEST,"问题或历史问答格式不正确");
   if(!available())return new AssistantAnswer("guide",GUIDE);
-  limiter.check("assistant-minute",String.valueOf(userId),5,60);
-  limiter.check("assistant-day",String.valueOf(userId),30,86400);
-  limiter.check("assistant-global-day","all",200,86400);
+  String traceId = AssistantTelemetry.requestId();
+  try {
+   limiter.check("assistant-minute",String.valueOf(userId),5,60);
+   limiter.check("assistant-day",String.valueOf(userId),30,86400);
+   limiter.check("assistant-global-day","all",200,86400);
+  } catch (BusinessException error) {
+   if (error.getHttpStatus() == HttpStatus.TOO_MANY_REQUESTS) {
+    AssistantTelemetry.record(traceId, "gateway_rate_limited", 429);
+   }
+   throw error;
+  }
   if(!permits.tryAcquire())return new AssistantAnswer("busy","助手当前繁忙，请稍后重试。"+GUIDE);
   try{
    URI endpoint=URI.create(properties.getEndpoint());
@@ -49,7 +59,9 @@ public class AssistantService {
    }
    messages.add(message("user",question.trim()));body.put("messages",messages);
    // 限制响应字节，防止异常兼容服务返回超大正文；错误正文与密钥均不记录。
+   AssistantTelemetry.record(traceId, "upstream_dispatched", null);
    String answer=http.execute(endpoint,HttpMethod.POST,request->{request.getHeaders().putAll(headers);new ObjectMapper().writeValue(request.getBody(),body);},response->{
+    AssistantTelemetry.record(traceId, "upstream_response", response.getRawStatusCode());
     if(!response.getStatusCode().is2xxSuccessful())throw new IllegalStateException("upstream");
     java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;
     while((n=response.getBody().read(buffer))!=-1){if(bytes.size()+n>65536)throw new IllegalStateException("size");bytes.write(buffer,0,n);}
@@ -57,7 +69,17 @@ public class AssistantService {
    });
    if(answer==null || answer.trim().isEmpty())return new AssistantAnswer("unavailable",GUIDE);
    return new AssistantAnswer("model",answer.length()>3000?answer.substring(0,3000):answer);
-  }catch(Exception e){return new AssistantAnswer("unavailable",GUIDE);}finally{permits.release();}
+  } catch (Exception error) {
+   for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+    if (cause instanceof SocketTimeoutException) {
+     AssistantTelemetry.record(traceId, "upstream_timeout", null);
+     break;
+    }
+   }
+   return new AssistantAnswer("unavailable", GUIDE);
+  } finally {
+   permits.release();
+  }
  }
  private Map<String,String> message(String role,String content){Map<String,String> m=new HashMap<>();m.put("role",role);m.put("content",content);return m;}
  private boolean validText(String text,int max){return text!=null && !text.trim().isEmpty() && text.length()<=max;}

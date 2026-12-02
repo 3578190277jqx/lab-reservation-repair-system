@@ -112,6 +112,12 @@ export const routes = [
         meta: { title: '用户管理', resource: 'user', roles: ['admin'] },
       },
       {
+        path: 'assistant-diagnostics',
+        name: 'assistant-diagnostics',
+        component: () => import('@/views/AssistantDiagnosticsView.vue'),
+        meta: { title: 'AI 运维诊断', roles: ['admin'] },
+      },
+      {
         path: 'assistant',
         name: 'assistant',
         component: () => import('@/views/AssistantView.vue'),
