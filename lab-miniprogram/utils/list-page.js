@@ -5,6 +5,7 @@ function reservationEligibility(item, now, student) {
   const end = typeof item.endTime === 'string' ? ui.time(item.endTime) : NaN
   const eligible = student && !item.signInTime
   return {
+    canAudit: !student && ui.canAudit(item, now),
     canCancel: eligible && [0, 1].includes(item.status) && now < start,
     canSignIn: eligible && item.status === 1 && now >= start && now < Math.min(end, start + 30 * 60000)
   }
@@ -37,13 +38,13 @@ module.exports = function listPage(kind) {
       this.clearEligibilityTimer()
       const current = session.read()
       if (kind !== 'reservations' || this.active !== true || !current || !current.user ||
-          current.user.role !== 'student' || current.token !== this.ownerToken ||
+          current.token !== this.ownerToken ||
           current.user.role !== this.ownerRole || current.expiresAt <= Date.now()) return
       const now = Date.now()
       let next = Infinity, changed = false
       const rows = this.data.rows.map(item => {
-        const flags = reservationEligibility(item, now, true)
-        if (flags.canCancel !== item.canCancel || flags.canSignIn !== item.canSignIn) changed = true
+        const flags = reservationEligibility(item, now, current.user.role === 'student')
+        if (flags.canAudit !== item.canAudit || flags.canCancel !== item.canCancel || flags.canSignIn !== item.canSignIn) changed = true
         if (!item.signInTime && [0, 1].includes(item.status)) {
           const start = typeof item.startTime === 'string' ? ui.time(item.startTime) : NaN
           const end = typeof item.endTime === 'string' ? ui.time(item.endTime) : NaN
@@ -101,7 +102,7 @@ module.exports = function listPage(kind) {
         const method = session.manager() && kind === 'reservations' ? 'reservationPage' : session.manager() && kind === 'repairs' && this.data.scopeIndex === 0 ? 'repairPage' : kind
         const result = await api[method](query)
         if (!isCurrent()) return
-        if (!result || !Array.isArray(result.records) || !Number.isFinite(Number(result.total)) || Number(result.total) < 0) {
+        if (!ui.validQueuePage(result)) {
           throw new Error('服务器返回的列表格式错误，请重试')
         }
         const now = Date.now()
@@ -125,6 +126,7 @@ module.exports = function listPage(kind) {
     manage(e) {
       if(!session.manager())return
       const row=this.data.rows.find(r=>String(r.id)===String(e.currentTarget.dataset.id));if(!row)return
+      if(kind==='reservations'&&!ui.canAudit(row)){this.refreshReservationEligibility();return}
       wx.setStorageSync('lab_manage_context',{token:session.read().token,kind,row})
       wx.navigateTo({url:'/pages/manage/index?kind='+kind+'&id='+encodeURIComponent(row.id)+'&action='+encodeURIComponent(e.currentTarget.dataset.action)})
     },

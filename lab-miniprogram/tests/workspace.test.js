@@ -90,8 +90,17 @@ test('role appearance changes all native tab labels and colors',()=>{
  login('admin');appearance.apply('home');assert.equal(styled.selectedColor,'#315ee7');assert.equal(tabItems[0].text,'工作台');assert.equal(tabItems[2].text,'审核')
  login('student');appearance.apply('home');assert.equal(styled.selectedColor,'#087f70');assert.equal(tabItems[5].text,'首页');assert.equal(tabItems[7].text,'预约')
 })
+test('malformed totals do not produce false empty queues', async()=>{
+  for(const total of [null,'',false,-1,1.5,' ',0]){
+    api.reservationPage=async()=>({records:[{id:1}],total})
+    const result=await workspace.load(true)
+    assert.equal(result.reservations,null)
+    assert.match(result.errors.reservations,/格式/)
+    assert.equal(result.repairs.total,7)
+  }
+})
 test('only pending managed rows can navigate to an audit or accept form',async()=>{
- login('lab_admin');const p=instance(home);await p.onShow();p.handle({currentTarget:{dataset:{kind:'reservations',id:1}}});assert.match(navigated,/action=audit/)
+ login('lab_admin');api.reservationPage=async()=>({records:[{id:1,status:0,startTime:'2099-01-01 10:00:00'}],total:1});const p=instance(home);await p.onShow();p.handle({currentTarget:{dataset:{kind:'reservations',id:1}}});assert.match(navigated,/action=audit/)
  navigated='';login('student');p.handle({currentTarget:{dataset:{kind:'repairs',id:1}}});assert.equal(navigated,'')
 })
 test('tab assets and registered routes exist, with no more than five tabs',()=>{

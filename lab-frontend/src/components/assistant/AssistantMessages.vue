@@ -14,7 +14,7 @@ defineEmits(['go', 'retry', 'copy', 'copy-trace'])
       <p v-if="item.answer" class="answer-text" :class="{ 'answer-error': item.mode === 'error' }">{{ item.answer }}</p>
       <div class="answer-actions">
         <el-button v-if="item.traceId && !item.loading" @click="$emit('copy-trace', item.traceId)">复制请求编号</el-button>
-        <el-button v-if="item.answer && item.mode !== 'error' && !item.loading" @click="$emit('copy', item.id)">{{ copiedId === item.id ? '已复制' : '复制回答' }}</el-button>
+        <el-button v-if="item.answer && item.mode !== 'error' && item.mode !== 'stopped' && !item.loading" @click="$emit('copy', item.id)">{{ copiedId === item.id ? '已复制' : '复制回答' }}</el-button>
         <el-button v-if="index === messages.length - 1 && item.retryable" :disabled="!canRetry" type="primary" plain @click="$emit('retry')">重试这条问题</el-button>
         <el-button v-for="action in item.actions" :key="action.code" @click="$emit('go', action.code)">{{ action.label }} →</el-button>
       </div>

@@ -132,11 +132,11 @@ public class ReservationServiceImpl extends ServiceImpl<ReservationMapper, Reser
             requireStatus(current, ReservationStatusEnum.PENDING);
             LocalDateTime now = now();
             boolean approve = Boolean.TRUE.equals(request.getApproved());
+            // 到点后由维护任务统一关闭，避免人工拒绝与审核超时竞争同一条记录。
+            if (!now.isBefore(current.getStartTime())) {
+                throw new BusinessException(ResultCode.INVALID_STATUS_TRANSITION, "已到预约开始时间，系统将自动关闭申请，请稍后刷新");
+            }
             if (approve) {
-                // 已经过开始时间的申请不能补批，否则可能立刻变成爽约。
-                if (!now.isBefore(current.getStartTime())) {
-                    throw new BusinessException(ResultCode.INVALID_STATUS_TRANSITION, "预约已开始，不能再审核通过");
-                }
                 User student = userService.requireActiveUser(current.getStudentId());
                 if (!"student".equals(student.getRole())) {
                     throw new BusinessException(ResultCode.FORBIDDEN, "申请人已不是有效学生账号");

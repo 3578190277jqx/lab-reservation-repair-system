@@ -36,6 +36,7 @@
 
     <update id="cancelAffectedReservations">
         UPDATE reservation SET status = 3, cancel_time = #{now}, cancel_reason = #{reason}, update_time = #{now}
-        WHERE equipment_id = #{equipmentId} AND deleted = 0 AND status IN (0, 1) AND end_time &gt; #{now}
+        WHERE equipment_id = #{equipmentId} AND deleted = 0 AND end_time &gt; #{now}
+          AND (status = 1 OR (status = 0 AND start_time &gt; #{now}))
     </update>
 </mapper>

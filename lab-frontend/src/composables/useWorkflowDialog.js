@@ -57,6 +57,14 @@ export function useWorkflowDialog({ onSuccess = () => {} } = {}) {
     repairCost: '0',
   })
   const scheduleRevision = ref(0)
+  const reservationConflict = ref(false)
+  watch(
+    error,
+    (message) => {
+      if (!message) reservationConflict.value = false
+    },
+    { flush: 'sync' },
+  )
   const reservationNow = ref(Date.now()),
     timeAttempted = ref(false)
   const defaultReservationTimes = [new Date(2000, 0, 1, 9), new Date(2000, 0, 1, 10)]
@@ -74,6 +82,19 @@ export function useWorkflowDialog({ onSuccess = () => {} } = {}) {
     form.times = tomorrowReservationRange()
     reservationTimeChanged()
   }
+  function useReservationRange(times) {
+    if (
+      !stillCurrent() ||
+      action.value !== 'apply' ||
+      busy.value ||
+      uploading.value ||
+      reservationTimeError(times)
+    )
+      return false
+    form.times = [...times]
+    reservationTimeChanged()
+    return true
+  }
   function disablePastDate(date) {
     return isPastReservationDate(date)
   }
@@ -85,7 +106,7 @@ export function useWorkflowDialog({ onSuccess = () => {} } = {}) {
   )
   const isCreate = computed(() => ['apply', 'submit'].includes(action.value))
   const api = {
-    apply: applyReservation,
+    apply: (payload) => applyReservation(payload, { silent: true }),
     submit: submitRepair,
     audit: auditReservation,
     cancel: cancelReservation,
@@ -264,6 +285,7 @@ export function useWorkflowDialog({ onSuccess = () => {} } = {}) {
     } catch (e) {
       if (stillCurrent(id)) {
         error.value = e.message || '提交失败，请重试'
+        reservationConflict.value = kind === 'apply' && e.code === 40901
         if (kind === 'apply') scheduleRevision.value++
       }
     } finally {
@@ -283,6 +305,7 @@ export function useWorkflowDialog({ onSuccess = () => {} } = {}) {
     busy,
     uploading,
     error,
+    reservationConflict,
     preview,
     fileName,
     records,
@@ -295,6 +318,7 @@ export function useWorkflowDialog({ onSuccess = () => {} } = {}) {
     timeIssue,
     reservationTimeChanged,
     chooseTomorrow,
+    useReservationRange,
     disablePastDate,
     title,
     lockedEquipment,

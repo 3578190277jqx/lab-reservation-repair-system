@@ -20,7 +20,10 @@ describe('预约与报修操作规则', () => {
     expect(rowActions('reservation', { ...row, studentId: 8 }, student, now)).toEqual([])
   })
   it('只有待审核预约显示审核，维修继续操作限定受理人或超级管理员', () => {
-    expect(rowActions('reservation', { status: 0 }, manager)).toEqual(['audit'])
+    const pending = { status: 0, startTime: '2026-10-03 09:00:00' }
+    expect(rowActions('reservation', pending, manager, now - 1)).toEqual(['audit'])
+    expect(rowActions('reservation', pending, manager, now)).toEqual([])
+    expect(rowActions('reservation', { status: 0 }, manager)).toEqual([])
     expect(rowActions('reservation', { status: 1 }, manager)).toEqual([])
     expect(rowActions('repair', { status: 0 }, manager)).toEqual(['records','accept'])
     expect(rowActions('repair', { status: 1, handlerId: 3 }, manager)).toEqual(['records'])

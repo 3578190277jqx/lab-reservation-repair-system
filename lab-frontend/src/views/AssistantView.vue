@@ -12,7 +12,7 @@ import AssistantMessages from '@/components/assistant/AssistantMessages.vue'
 import AssistantComposer from '@/components/assistant/AssistantComposer.vue'
 
 const user = useUserStore(), router = useRouter()
-const { question, messages, busy, error, enabled, pending, canRetry, ask, retry, clear, go, cancelNavigation } = useAssistantConversation({
+const { question, messages, busy, error, enabled, pending, canRetry, ask, retry, stop, clear, go, cancelNavigation } = useAssistantConversation({
   session: () => ({ token: user.token === getToken() ? user.token : '', role: user.role }),
   request, navigate: destination => router.push(destination),
 })
@@ -46,7 +46,7 @@ async function copyTrace(traceId) {
       <div class="quick-questions"><el-button v-for="item in suggestions" :key="item" :disabled="busy" @click="ask(item)">{{ item }}</el-button></div>
       <AssistantMessages :messages="messages" :can-retry="canRetry" :copied-id="copiedId" @go="go" @retry="retry" @copy="copy" @copy-trace="copyTrace" />
       <div v-if="pending" class="navigation-notice" role="status"><strong>{{ pending.seconds }} 秒后打开：{{ pending.label }}</strong><p>{{ pending.hint }}</p><div class="navigation-actions"><el-button type="primary" @click="go(pending.code)">立即前往</el-button><el-button @click="cancelNavigation">留在这里</el-button></div></div>
-      <AssistantComposer v-model="question" :busy="busy" :error="error" @send="ask()" @clear="clear" @edit="cancelNavigation" />
+      <AssistantComposer v-model="question" :busy="busy" :error="error" @send="ask()" @stop="stop" @clear="clear" @edit="cancelNavigation" />
       <p class="page-description">导航请求会在3秒后打开页面，可以选择“留在这里”。预约与工单仍由你确认提交。</p>
     </section>
   </div>

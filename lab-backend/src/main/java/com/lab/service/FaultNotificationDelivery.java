@@ -4,7 +4,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,7 +21,7 @@ public class FaultNotificationDelivery {
 
     @Scheduled(fixedDelayString="${app.fault-notification.scan-delay-ms:60000}")
     public void publishDue() {
-        LocalDateTime now=LocalDateTime.now(clock);Timestamp at=Timestamp.valueOf(now);
+        LocalDateTime at=LocalDateTime.now(clock);
         List<Long> ids=jdbc.queryForList("SELECT id FROM fault_notification_outbox WHERE delivery_status IN (0,2) AND (next_attempt_at IS NULL OR next_attempt_at<=?) ORDER BY id LIMIT 100",Long.class,at);
         for(Long id:ids) {
             try {
@@ -30,7 +29,7 @@ public class FaultNotificationDelivery {
             } catch (RuntimeException ex) {
                 log.warn("站内通知发布状态更新失败，eventId={}",id,ex);
                 try {
-                    jdbc.update("UPDATE fault_notification_outbox SET delivery_status=2,attempts=attempts+1,next_attempt_at=?,updated_at=? WHERE id=? AND delivery_status IN (0,2)",Timestamp.valueOf(now.plusMinutes(1)),at,id);
+                    jdbc.update("UPDATE fault_notification_outbox SET delivery_status=2,attempts=attempts+1,next_attempt_at=?,updated_at=? WHERE id=? AND delivery_status IN (0,2)",at.plusMinutes(1),at,id);
                 } catch (RuntimeException storageUnavailable) {
                     // 持久层不可用时，事件仍不可见，后续扫描继续检查。
                     log.warn("无法记录发布状态更新异常，事件保留待后续扫描，eventId={}",id,storageUnavailable);

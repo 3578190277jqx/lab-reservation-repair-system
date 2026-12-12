@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import reservation from '../src/resources/reservation'
-import { reservationStatusName, reservationTimeline } from '../src/utils/reservation-detail'
+import { reservationReference, reservationStatusName, reservationTimeline } from '../src/utils/reservation-detail'
 import { rowActions } from '../src/utils/workflow'
+
+it('uses a valid reservation ID without losing precision and rejects invalid references', () => {
+  expect(reservationReference(77)).toBe('77')
+  expect(reservationReference('9223372036854775807')).toBe('9223372036854775807')
+  for (const value of [null, undefined, ['77'], 0, -1, 1.5, 9007199254740992, '77/1', '9223372036854775808']) {
+    expect(reservationReference(value)).toBeNull()
+  }
+})
 
 describe('审核超时预约', () => {
   it('状态可用于列表筛选与展示，不能继续审核、取消或签到', () => {

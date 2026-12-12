@@ -78,7 +78,9 @@ function mountSchedule(controller) {
   }
   app.mount(root)
   function rows(node = root) {
-    return [node, ...node.children.flatMap(rows)].filter((item) => item.type === 'li')
+    return [node, ...node.children.flatMap(rows)].filter(
+      (item) => item.type === 'li' && item.parent?.props['aria-label'] === '已占用时段',
+    )
   }
   return { rows, warnings, unmount: () => app.unmount() }
 }
@@ -94,6 +96,8 @@ describe('reservation schedule slot identity', () => {
       loading: ref(false),
       error: ref(''),
       conflict: ref(false),
+      selected: ref(null),
+      checkedAt: ref(Date.parse('2030-01-01T00:00:00+08:00')),
       load() {},
     }
     const mounted = mountSchedule(controller)

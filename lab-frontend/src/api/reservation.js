@@ -1,8 +1,8 @@
 import request from '@/utils/request'
 
 /** ApplyRequest: { equipmentId, startTime, endTime, purpose }；时间格式 yyyy-MM-dd HH:mm:ss。 */
-export function applyReservation(data) {
-  return request({ url: '/reservation/apply', method: 'post', data })
+export function applyReservation(data, { silent = false } = {}) {
+  return request({ url: '/reservation/apply', method: 'post', data, silent })
 }
 
 /** ReservationPageQuery: { current?, size?, equipmentId?, labId?, status? }；当前用户由令牌确定。 */

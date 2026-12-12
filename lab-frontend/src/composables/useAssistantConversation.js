@@ -7,14 +7,14 @@ export function useAssistantConversation({ session, request, navigate }) {
   const question = shallowRef(''), messages = ref([]), busy = shallowRef(false)
   const error = shallowRef(''), enabled = shallowRef(null), pending = shallowRef(null)
   let active = true, version = 0, nextId = 0, optionsVersion = 0
-  let timer = null, controller = null, retryContext = null
+  let timer = null, attempt = null, retryContext = null
   const canRetry = computed(() => !busy.value && !!messages.value.at(-1)?.retryable)
   const current = (v, identity) => active && v === version && !!identity.token
     && identity.token === session().token && identity.role === session().role
 
   function cancelNavigation() { clearInterval(timer); timer = null; pending.value = null }
   function clear() {
-    version++; controller?.abort(); controller = null; retryContext = null
+    version++; attempt?.abort.abort(); attempt = null; retryContext = null
     cancelNavigation(); messages.value = []; question.value = ''; error.value = ''; busy.value = false
   }
   async function go(code) {
@@ -51,12 +51,26 @@ export function useAssistantConversation({ session, request, navigate }) {
   }
   function update(id, values) { messages.value = messages.value.map(item => item.id === id ? { ...item, ...values } : item) }
 
+  function stop() {
+    if (!attempt) return
+    const stopped = attempt
+    version++
+    attempt = null
+    stopped.abort.abort()
+    retryContext = stopped.context
+    update(stopped.context.id, {
+      mode: 'stopped', answer: '已停止等待这条回复。你可以重试，或继续提出新问题。',
+      loading: false, retryable: true, traceId: stopped.traceId,
+    })
+    busy.value = false
+  }
+
   async function send(context, preserveDraft) {
     const v = ++version, identity = { ...session() }
-    const abort = new AbortController(); controller = abort
+    const sending = { context, abort: new AbortController(), traceId: '' }
+    attempt = sending
     busy.value = true; error.value = ''; cancelNavigation()
     update(context.id, { retryable: false, loading: true, traceId: '' })
-    let traceId = ''
     try {
       const response = await request({
         url: '/assistant/ask',
@@ -64,19 +78,19 @@ export function useAssistantConversation({ session, request, navigate }) {
         data: { question: context.question, history: context.history },
         timeout: 20000,
         silent: true,
-        signal: abort.signal,
-        onTraceId: value => { if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value)) traceId = value },
+        signal: sending.abort.signal,
+        onTraceId: value => { if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value)) sending.traceId = value },
       })
       if (!current(v, identity)) return
       const answer = readAssistantAnswer(response)
-      update(context.id, { ...answer, loading: false, traceId })
+      update(context.id, { ...answer, loading: false, traceId: sending.traceId })
       retryContext = answer.retryable ? context : null
       if (!preserveDraft && question.value.trim() === context.question) question.value = ''
     } catch (e) {
       if (!current(v, identity)) return
-      update(context.id, { mode: 'error', answer: e.message || '发送失败，请稍后重试', retryable: true, loading: false, traceId })
+      update(context.id, { mode: 'error', answer: e.message || '发送失败，请稍后重试', retryable: true, loading: false, traceId: sending.traceId })
       retryContext = context
-    } finally { if (current(v, identity)) { busy.value = false; controller = null } }
+    } finally { if (current(v, identity)) { attempt = null; busy.value = false } }
   }
   async function ask(text) {
     if (!active || busy.value || !session().token) return
@@ -98,5 +112,5 @@ export function useAssistantConversation({ session, request, navigate }) {
   }
   watch(() => [session().token, session().role], () => { clear(); enabled.value = null; options() }, { immediate: true, flush: 'sync' })
   onScopeDispose(() => { active = false; optionsVersion++; clear() })
-  return { question, messages: readonly(messages), busy: readonly(busy), error: readonly(error), enabled: readonly(enabled), pending: readonly(pending), canRetry, ask, retry, clear, go, cancelNavigation }
+  return { question, messages: readonly(messages), busy: readonly(busy), error: readonly(error), enabled: readonly(enabled), pending: readonly(pending), canRetry, ask, retry, stop, clear, go, cancelNavigation }
 }

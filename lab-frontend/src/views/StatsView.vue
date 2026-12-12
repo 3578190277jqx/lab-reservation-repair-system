@@ -122,15 +122,15 @@ function disposeCharts() {
   repairChart = undefined
 }
 
-function renderCharts() {
+function renderCharts(state) {
   if (!active) return
   const styles = getComputedStyle(document.documentElement)
   const color = name => styles.getPropertyValue(name).trim()
   const colors = ['--brand-600', '--warning', '--info', '--danger', '--ink-500', '--violet', '--success'].map(color)
   const bar=(data,unit)=>({color: colors, textStyle: { color: color('--ink-500'), fontSize: 14 }, aria:{enabled:true},tooltip:{trigger:'axis',renderMode:'richText',valueFormatter:v=>formatNumber(v)+unit},grid:{left:24,right:20,top:30,bottom:70,containLabel:true},xAxis:{type:'category',data:data.xAxis,axisLabel:{rotate:25}},yAxis:{type:'value'},series:data.series.map(t=>({name:t.name,type:'bar',data:t.data.map(Number)}))})
-  if(!usage.loading&&!usage.error&&hasUsage.value&&usageElement.value){usageChart ||= init(usageElement.value);usageChart.setOption(bar(usage.data,'%'),{notMerge:true})}
-  if(!ranking.loading&&!ranking.error&&hasRanking.value&&rankingElement.value){rankingChart ||= init(rankingElement.value);rankingChart.setOption(bar(ranking.data,'次'),{notMerge:true})}
-  if (!trend.loading && !trend.error && hasTrend.value && trendElement.value) {
+  if(state===usage&&!usage.loading&&!usage.error&&hasUsage.value&&usageElement.value){usageChart ||= init(usageElement.value);usageChart.setOption(bar(usage.data,'%'),{notMerge:true})}
+  if(state===ranking&&!ranking.loading&&!ranking.error&&hasRanking.value&&rankingElement.value){rankingChart ||= init(rankingElement.value);rankingChart.setOption(bar(ranking.data,'次'),{notMerge:true})}
+  if (state === trend && !trend.loading && !trend.error && hasTrend.value && trendElement.value) {
     trendChart ||= init(trendElement.value)
     trendChart.setOption({
       color: colors,
@@ -152,7 +152,7 @@ function renderCharts() {
       })),
     }, { notMerge: true })
   }
-  if (!repairs.loading && !repairs.error && hasRepairs.value && repairElement.value) {
+  if (state === repairs && !repairs.loading && !repairs.error && hasRepairs.value && repairElement.value) {
     repairChart ||= init(repairElement.value)
     repairChart.setOption({
       color: ['--warning', '--info', '--violet', '--brand-600'].map(color),
@@ -199,7 +199,8 @@ async function loadStatistics(params = appliedParams.value) {
     [usage,getEquipmentUsage,data => validateTrend(data, '设备使用率')],
     [ranking,getLabRanking,data => validateTrend(data, '实验室排行')],
   ]
-  await Promise.allSettled(requests.map(async ([state, request, validate]) => {
+  // 只保留两条请求通道，避免一次打开统计页就占用 2G 部署的六个数据库连接中的五个。
+  async function loadPanel([state, request, validate]) {
     try {
       const data = validate(await request(appliedParams.value, config))
       if (active && version === requestVersion) state.data = data
@@ -211,10 +212,21 @@ async function loadStatistics(params = appliedParams.value) {
       if (active && version === requestVersion) {
         state.loading = false
         await nextTick()
-        renderCharts()
+        if (active && version === requestVersion) renderCharts(state)
       }
     }
-  }))
+  }
+  async function worker() {
+    while (requests.length && active && version === requestVersion && !config.signal.aborted) {
+      const panel = requests.shift()
+      try {
+        await loadPanel(panel)
+      } catch {
+        if (active && version === requestVersion) panel[0].error = '图表绘制失败，请重试。'
+      }
+    }
+  }
+  await Promise.all([worker(), worker()])
   if (active && version === requestVersion) busy.value = false
 }
 
@@ -261,7 +273,7 @@ onBeforeUnmount(() => {
         <el-button type="primary" :disabled="busy" @click="applyFilter">查询</el-button>
         <el-button :disabled="busy" @click="resetFilter">最近 30 天</el-button>
       </div>
-      <p class="muted-text">支持最长 366 天的统计。设备总数与可用数量反映当前状态，其余指标按所选日期统计。</p>
+      <p class="muted-text">最长 366 天，按北京时间统计。设备数量为当前值，预约按申请日、工单按创建日归集，状态取查询时的值。</p>
       <el-alert v-if="filterError" :title="filterError" type="warning" :closable="false" show-icon />
     </section>
 

@@ -12,4 +12,13 @@ function success(title) { wx.showToast({ title, icon: 'success' }) }
 // Backend timestamps are China local time. Use an explicit offset on all devices.
 function time(value) { return Date.parse(value.replace(' ', 'T') + '+08:00') }
 function dateNow() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) }
-module.exports = { equipmentStatus, reservationStatus, repairStatus, input, error, confirm, success, time, dateNow }
+function canAudit(row, now = Date.now()) {
+  return row.status === 0 && typeof row.startTime === 'string' && now < time(row.startTime)
+}
+function validQueuePage(page) {
+  if (!Array.isArray(page && page.records)) return false
+  const { total, records } = page
+  if (typeof total !== 'number' && !(typeof total === 'string' && /^\d+$/.test(total))) return false
+  return Number.isSafeInteger(Number(total)) && Number(total) >= records.length
+}
+module.exports = { validQueuePage, canAudit, equipmentStatus, reservationStatus, repairStatus, input, error, confirm, success, time, dateNow }

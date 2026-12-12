@@ -1,5 +1,6 @@
 package com.lab.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
@@ -25,10 +26,13 @@ public class RedisConfig {
 
     /** 与 Spring Redis 共用连接参数，用于设备预约分布式锁。 */
     @Bean(destroyMethod = "shutdown")
-    public RedissonClient redissonClient(RedisProperties properties) {
+    public RedissonClient redissonClient(RedisProperties properties,
+            @Value("${REDISSON_THREADS:4}") int threads,
+            @Value("${REDISSON_POOL_SIZE:16}") int poolSize) {
+        if (threads < 1 || poolSize < 2) throw new IllegalArgumentException("Redisson 线程数至少为1，连接池至少为2");
         Config config = new Config();
-        config.setThreads(4);
-        config.setNettyThreads(4);
+        config.setThreads(threads);
+        config.setNettyThreads(threads);
         config.setCodec(StringCodec.INSTANCE);
         config.setLockWatchdogTimeout(30000L);
 
@@ -37,7 +41,7 @@ public class RedisConfig {
                 .setAddress(protocol + properties.getHost() + ":" + properties.getPort())
                 .setDatabase(properties.getDatabase())
                 .setConnectionMinimumIdleSize(2)
-                .setConnectionPoolSize(16)
+                .setConnectionPoolSize(poolSize)
                 .setSubscriptionConnectionMinimumIdleSize(1)
                 .setSubscriptionConnectionPoolSize(4);
 

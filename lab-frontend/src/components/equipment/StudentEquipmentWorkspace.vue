@@ -2,11 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { RefreshRight } from '@element-plus/icons-vue'
+import { ArrowDown, Filter, RefreshRight } from '@element-plus/icons-vue'
 import { useResourceTable } from '@/composables/useResourceTable'
 import { useWorkflowDialog } from '@/composables/useWorkflowDialog'
 import { useReservationSchedule } from '@/composables/useReservationSchedule'
 import { getToken } from '@/utils/auth'
+import { reservationReference } from '@/utils/reservation-detail'
 import EquipmentList from './EquipmentList.vue'
 import EquipmentPlanningPanel from './EquipmentPlanningPanel.vue'
 import ResourceFilters from '@/components/resources/ResourceFilters.vue'
@@ -19,6 +20,7 @@ const table = useResourceTable()
 const { user, config, filters, page, rows, total, loaded, loading, error } = table
 const workspaceToken = user.token
 const selected = shallowRef(null),
+  receipt = shallowRef(null),
   panelOpen = ref(false),
   filtersOpen = ref(false)
 const wide = ref(window.innerWidth >= 1200),
@@ -34,13 +36,19 @@ onBeforeUnmount(() => {
   if (confirming) ElMessageBox.close()
 })
 const booking = useWorkflowDialog({
-  onSuccess: async () => {
+  onSuccess: async ({ action, result }) => {
+    if (action === 'apply') {
+      receipt.value = { equipmentId: selected.value?.id, id: reservationReference(result?.id) }
+    }
     await table.fetchRows()
     if (selected.value)
       selected.value = rows.value.find((row) => row.id === selected.value.id) || selected.value
     schedule.load()
   },
 })
+const submitted = computed(() =>
+  receipt.value?.equipmentId === selected.value?.id ? receipt.value : null,
+)
 const scheduleInput = computed(() => ({
   equipmentId: selected.value?.id,
   startTime: booking.visible.value ? booking.form.times?.[0] : '',
@@ -63,6 +71,9 @@ const schedule = useReservationSchedule({
   },
 })
 const locked = computed(() => booking.busy.value || booking.uploading.value)
+const hasActiveFilter = computed(
+  () => Boolean(filters.keyword?.trim()) || (filters.status !== '' && filters.status != null),
+)
 let confirming = false
 async function discard() {
   if (locked.value || confirming) return false
@@ -156,6 +167,7 @@ watch([() => user.token, () => user.role], () => {
   selected.value = null
   panelOpen.value = false
   queuedReport.value = null
+  receipt.value = null
 })
 </script>
 <template>
@@ -176,11 +188,15 @@ watch([() => user.token, () => user.role], () => {
     <section class="equipment-search" aria-label="设备搜索与筛选">
       <el-button
         class="mobile-filter-toggle"
+        :icon="Filter"
         :aria-expanded="filtersOpen"
         aria-controls="equipment-filters"
         @click="filtersOpen = !filtersOpen"
-        >{{ filtersOpen ? '收起筛选' : '搜索与筛选' }}</el-button
       >
+        <span>{{ filtersOpen ? '收起筛选' : '搜索与筛选' }}</span>
+        <span v-if="hasActiveFilter" class="filter-active-badge">已筛选</span>
+        <el-icon class="toggle-chevron" :class="{ open: filtersOpen }"><ArrowDown /></el-icon>
+      </el-button>
       <div id="equipment-filters" :class="{ 'filters-expanded': filtersOpen }">
         <ResourceFilters
           v-model:keyword="filters.keyword"
@@ -240,6 +256,7 @@ watch([() => user.token, () => user.role], () => {
           :profile="user.user"
           :booking="booking"
           :schedule="schedule"
+          :submitted="submitted"
           @report="reportEquipment"
           @cancel-booking="cancelBooking"
         />
@@ -269,6 +286,7 @@ watch([() => user.token, () => user.role], () => {
         :profile="user.user"
         :booking="booking"
         :schedule="schedule"
+        :submitted="submitted"
         @report="reportEquipment"
         @cancel-booking="cancelBooking"
       />
@@ -315,7 +333,7 @@ h1 {
 }
 .equipment-work-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
   gap: var(--sp-2);
   align-items: start;
 }
@@ -339,13 +357,13 @@ h1 {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--sp-1);
-  padding: var(--sp-2);
+  padding: 12px var(--sp-2);
   border-bottom: 1px solid var(--line);
 }
 .list-label h2 {
   margin: 0;
   color: var(--ink-900);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
 }
 .list-label span,
 .equipment-pagination > span {
@@ -359,22 +377,66 @@ h1 {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--sp-1);
-  padding: var(--sp-2);
+  padding: 12px var(--sp-2);
   border-top: 1px solid var(--line);
 }
 .mobile-filter-toggle {
   display: none;
 }
+.filter-active-badge {
+  margin-left: var(--sp-1);
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-size: var(--fs-xs);
+}
+.toggle-chevron {
+  margin-left: auto;
+  transition: transform 180ms var(--motion-ease);
+}
+.toggle-chevron.open {
+  transform: rotate(180deg);
+}
 @media (min-width: 1200px) {
+  .equipment-planning {
+    position: sticky;
+    top: var(--sp-2);
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
   #equipment-filters {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-2);
+    padding: 12px var(--sp-2);
   }
   .equipment-search :deep(.filters-bar) {
-    flex: 1 1 480px;
+    flex: 1 1 400px;
+    padding: 0;
+    align-items: center;
+  }
+  .equipment-search :deep(.filters-bar .el-form-item) {
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+  }
+  .equipment-search :deep(.filters-bar .el-form-item__label) {
+    margin-bottom: 0;
+    padding: 0;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .equipment-search :deep(.status-filter) {
+    padding: 0;
   }
   .equipment-search :deep(.keyword-filter) {
+    width: auto;
+  }
+  .equipment-search :deep(.keyword-filter .el-input) {
     width: 240px;
   }
 }
@@ -396,8 +458,15 @@ h1 {
   .mobile-filter-toggle {
     display: flex;
     width: 100%;
+    min-height: 44px;
     border: 0;
     justify-content: flex-start;
+  }
+  .mobile-filter-toggle :deep(> span) {
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    gap: 6px;
   }
   #equipment-filters {
     display: none;
@@ -412,6 +481,11 @@ h1 {
   .equipment-pagination :deep(button) {
     min-width: 40px;
     min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toggle-chevron {
+    transition: none;
   }
 }
 </style>

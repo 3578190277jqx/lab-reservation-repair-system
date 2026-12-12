@@ -153,7 +153,8 @@ app:
     directory: ${UPLOAD_DIR:/app/uploads}
   reservation:
     scheduling-enabled: ${RESERVATION_SCHEDULING_ENABLED:true}
-    scan-delay-ms: 60000
+    pending-delay-ms: ${RESERVATION_PENDING_DELAY_MS:15000}
+    scan-delay-ms: ${RESERVATION_SCAN_DELAY_MS:60000}
     scan-initial-delay-ms: 10000
   cors:
     # 【需修改】前端域名变化时调整；多个来源用英文逗号分隔。

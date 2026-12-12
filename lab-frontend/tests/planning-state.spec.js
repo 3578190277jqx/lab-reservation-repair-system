@@ -16,6 +16,7 @@ vi.mock('@/api/reservation', () => ({
 import { getReservationSchedule, applyReservation } from '@/api/reservation'
 import { useReservationSchedule } from '@/composables/useReservationSchedule'
 import { useWorkflowDialog } from '@/composables/useWorkflowDialog'
+import { beijingTime, suggestReservationRange } from '@/utils/workflow'
 const mounted = []
 function mount(fn) {
   const m = mountComposable(fn)
@@ -38,6 +39,33 @@ beforeEach(() => {
 afterEach(() => {
   mounted.splice(0).forEach((m) => m.unmount())
   vi.useRealTimers()
+})
+describe('prefill from an available window', () => {
+  it('fits a 30-minute suggestion within the window and skips elapsed or short gaps', () => {
+    const time = (clock) => beijingTime(`2030-01-01 ${clock}`)
+    const now = time('09:01:37')
+    expect(suggestReservationRange(time('09:00:00'), time('09:32:00'), now)).toEqual([
+      '2030-01-01 09:02:00',
+      '2030-01-01 09:32:00',
+    ])
+    expect(suggestReservationRange(time('09:00:00'), time('09:31:59'), now)).toBeNull()
+    expect(suggestReservationRange(time('23:30:00'), time('23:30:00') + 30 * 60_000, now)).toEqual([
+      '2030-01-01 23:30:00',
+      '2030-01-02 00:00:00',
+    ])
+  })
+  it('updates only the time of an active draft and keeps the purpose', () => {
+    const booking = mount(useWorkflowDialog)
+    booking.open('apply', { id: 17, status: 0 })
+    booking.form.purpose = '课程实验'
+    const times = ['2099-01-01 09:00:00', '2099-01-01 09:30:00']
+    expect(booking.useReservationRange(times)).toBe(true)
+    expect(booking.form.times).toEqual(times)
+    expect(booking.form.purpose).toBe('课程实验')
+    expect(booking.dirty.value).toBe(true)
+    expect(booking.useReservationRange(['2000-01-01 09:00:00', '2000-01-01 09:30:00'])).toBe(false)
+    expect(booking.form.times).toEqual(times)
+  })
 })
 describe('selected equipment schedule', () => {
   it('does not query until selected; switching date only queries the selected device', async () => {
@@ -120,12 +148,15 @@ describe('shared booking draft', () => {
     const request = w.submit()
     await w.submit()
     expect(applyReservation).toHaveBeenCalledTimes(1)
-    expect(applyReservation).toHaveBeenCalledWith({
-      equipmentId: 12,
-      startTime: '2026-11-01 09:00:00',
-      endTime: '2026-11-02 10:00:00',
-      purpose: '光学实验',
-    })
+    expect(applyReservation).toHaveBeenCalledWith(
+      {
+        equipmentId: 12,
+        startTime: '2026-11-01 09:00:00',
+        endTime: '2026-11-02 10:00:00',
+        purpose: '光学实验',
+      },
+      { silent: true },
+    )
     pending.reject(new Error('时段已被占用'))
     await request
     expect(w.visible.value).toBe(true)

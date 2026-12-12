@@ -17,6 +17,7 @@ const {
   busy,
   uploading,
   error,
+  reservationConflict,
   form,
   title,
   lockedEquipment,
@@ -43,7 +44,7 @@ defineExpose({ open })
     :close="requestClose"
   >
     <el-alert
-      v-if="error"
+      v-if="error && action !== 'apply'"
       :title="error"
       type="error"
       show-icon
@@ -83,6 +84,18 @@ defineExpose({ open })
       />
     </el-form>
     <RepairDetails v-else :controller="controller" />
+    <el-alert
+      v-if="error && action === 'apply'"
+      :title="reservationConflict ? '预约时段冲突' : '预约未提交'"
+      :description="
+        reservationConflict
+          ? `${error}。排期将自动刷新，请调整时间后重新提交。已保留预约用途。`
+          : `${error}。请检查后重试，已填写的时间和用途仍在表单中。`
+      "
+      :type="reservationConflict ? 'warning' : 'error'"
+      show-icon
+      :closable="false"
+    />
     <template #footer
       ><el-button :disabled="busy || uploading" @click="requestClose()">{{
         action === 'records' ? '关闭' : '取消'

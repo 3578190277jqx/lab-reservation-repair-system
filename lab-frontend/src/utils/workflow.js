@@ -8,6 +8,15 @@ export function beijingTime(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(value)) return NaN
   return Date.parse(value.replace(' ', 'T') + '+08:00')
 }
+export function suggestReservationRange(start, end, now = Date.now()) {
+  const minute = 60_000
+  const firstMinute = Math.ceil(Math.max(start, now + 1) / minute) * minute
+  const finish = firstMinute + 30 * minute
+  if (!(finish <= end)) return null
+  const format = (value) =>
+    new Date(value + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
+  return [format(firstMinute), format(finish)]
+}
 export function reservationTimeError(times, now = Date.now()) {
   if (!Array.isArray(times) || times.length !== 2 || times.some(value => !value)) return '请选择预约开始时间和结束时间（北京时间）'
   const [start, end] = times.map(beijingTime)
@@ -36,7 +45,7 @@ export function rowActions(resource, row, profile, now = Date.now()) {
     return actions
   }
   if (resource === 'reservation') {
-    if (manager) return row.status === 0 ? ['audit'] : []
+    if (manager) return row.status === 0 && now < beijingTime(row.startTime) ? ['audit'] : []
     if (role !== 'student' || String(row.studentId) !== String(profile.id)) return []
     const start = beijingTime(row.startTime), end = beijingTime(row.endTime)
     const actions = []

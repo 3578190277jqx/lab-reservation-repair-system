@@ -4,7 +4,7 @@ import prettier from 'eslint-config-prettier'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'vendor/leibox/**'] },
+  { ignores: ['dist/**', 'output/**', 'node_modules/**', 'coverage/**', 'vendor/leibox/**'] },
   js.configs.recommended,
   ...vue.configs['flat/essential'],
   {

@@ -11,7 +11,7 @@ function setup() {
   const request = config => {
     if (config.url.endsWith('/options')) return Promise.resolve({ enabled: true })
     calls.push(config.data)
-    return new Promise((resolve, reject) => waiting.push({ resolve, reject, onTraceId: config.onTraceId }))
+    return new Promise((resolve, reject) => waiting.push({ resolve, reject, onTraceId: config.onTraceId, signal: config.signal }))
   }
   const navigate = vi.fn(), scope = effectScope(); scopes.push(scope)
   const c = scope.run(() => useAssistantConversation({ session: () => identity, request, navigate }))
@@ -58,6 +58,31 @@ describe('bounded assistant conversation', () => {
     await ask('第一问', 'unavailable', '系统指南'); expect(c.canRetry.value).toBe(true)
     await ask('第二问', 'guide', '系统指南'); expect(c.canRetry.value).toBe(false)
     expect(calls[1].history).toEqual([])
+  })
+  it('stops waiting without losing history and ignores late replies after a retry', async () => {
+    const { c, ask, waiting, calls } = setup()
+    await ask('已有的问题')
+    c.question.value = '继续说明'
+    const first = c.ask()
+    waiting.at(-1).onTraceId('stopped-request')
+    c.stop()
+    expect(waiting.at(-1).signal.aborted).toBe(true)
+    expect(c.busy.value).toBe(false)
+    expect(c.question.value).toBe('继续说明')
+    expect(c.messages.value).toHaveLength(2)
+    expect(c.messages.value.at(-1)).toMatchObject({ mode: 'stopped', loading: false, traceId: 'stopped-request' })
+    expect(c.canRetry.value).toBe(true)
+
+    const retry = c.retry()
+    expect(calls[2]).toEqual(calls[1])
+    waiting[1].resolve({ mode: 'model', answer: '已停止的旧回复' })
+    await first
+    expect(c.busy.value).toBe(true)
+    expect(c.messages.value.at(-1).loading).toBe(true)
+    waiting[2].resolve({ mode: 'model', answer: '重试回复' })
+    await retry
+    expect(c.messages.value.at(-1).answer).toBe('重试回复')
+    expect(c.messages.value).toHaveLength(2)
   })
   it('keeps the failed request number and clears it before retrying', async () => {
     const { c, waiting } = setup()

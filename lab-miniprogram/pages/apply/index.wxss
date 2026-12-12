@@ -1,3 +1,6 @@
-
 .schedule-panel { margin: 24rpx 0; padding: 24rpx; border: 1rpx solid #dce7ee; border-radius: 12rpx; background: #f8fbfc; }
-.schedule-slot { padding: 16rpx 0; border-bottom: 1rpx solid #e2e8f0; font-size: 26rpx; }
+.selected-slot, .schedule-message { margin-top: 16rpx; padding: 16rpx; border-radius: 12rpx; line-height: 1.7; }
+.selected-slot { background: #edf1ff; color: #253776; border-left: 5rpx solid #315ee7; }
+.schedule-message { background: #f0f2f5; color: #3d4f5e; }
+.schedule-slot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12rpx; padding: 16rpx 0; border-bottom: 1rpx solid #e2e8f0; font-size: 26rpx; }
+.occupied-slot .tag { color: #425368; }

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { RefreshRight } from '@element-plus/icons-vue'
+import { ArrowRight, RefreshRight } from '@element-plus/icons-vue'
 import { rowActions, actionNames, repairStatusNames } from '@/utils/workflow'
 import StateEmpty from '@/components/common/StateEmpty.vue'
 import StateError from '@/components/common/StateError.vue'
@@ -13,18 +13,29 @@ const props = defineProps({
   repairStatus: Number,
   profile: Object,
   date: String,
+  now: Number,
 })
 defineEmits(['refresh', 'repair-status', 'action'])
 const deviceStates = computed(() => [
   ['可用', props.data.overview?.availableEquipmentCount, 'var(--success)'],
   ['已有预约', props.data.overview?.reservedEquipmentCount, 'var(--info)'],
   ['维修中', props.data.overview?.repairingEquipmentCount, 'var(--warning)'],
-  ['已报废', props.data.overview?.scrappedEquipmentCount, 'var(--ink-500)'],
+  ['已报废', props.data.overview?.scrappedEquipmentCount, 'var(--ink-400)'],
 ])
+const healthTotal = computed(() =>
+  deviceStates.value.reduce((sum, [, count]) => sum + Math.max(0, Number(count) || 0), 0),
+)
+const pendingReservationsTotal = computed(() =>
+  props.errors?.reservations || props.loading ? null : props.data.reservations?.total,
+)
+const activeRepairsTotal = computed(() =>
+  props.errors?.repairs || props.repairsLoading ? null : props.data.repairs?.total,
+)
 const number = (value) => (value == null ? '—' : Number(value).toLocaleString('zh-CN'))
 const time = (value) => (value ? String(value).replace('T', ' ').slice(0, 16) : '未提供')
 const actions = (row) => rowActions('repair', row, props.profile)
 const actionable = (row) => actions(row).filter((action) => action !== 'records')
+const repairStatusTone = (status) => (status === 0 ? 'status-pending' : 'status-active')
 </script>
 <template>
   <div class="workbench">
@@ -40,29 +51,50 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
         >
       </div>
     </header>
-    <div class="workbench-summary" aria-label="管理概况">
-      <span
-        >待审核预约
-        <strong>{{
-          errors.reservations || loading ? '—' : number(data.reservations?.total)
-        }}</strong></span
-      ><span
-        >{{ repairStatusNames[repairStatus] }}工单
-        <strong>{{
-          errors.repairs || repairsLoading ? '—' : number(data.repairs?.total)
-        }}</strong></span
-      ><span
-        >设备总量
-        <strong>{{
-          errors.overview || loading ? '—' : number(data.overview?.equipmentCount)
-        }}</strong></span
-      ><small>按当前账号管理范围展示</small>
-    </div>
+    <nav class="workbench-summary" aria-label="管理概况与待办入口">
+      <RouterLink
+        to="/reservation-review?status=0"
+        class="summary-card"
+        :class="{ 'is-urgent': Number(pendingReservationsTotal) > 0 }"
+      >
+        <span class="summary-label">待审核预约</span>
+        <div class="summary-value">
+          <strong>{{ number(pendingReservationsTotal) }}</strong>
+          <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+        </div>
+      </RouterLink>
+      <RouterLink
+        :to="`/repairs?status=${repairStatus}`"
+        class="summary-card"
+        :class="{ 'is-urgent': repairStatus === 0 && Number(activeRepairsTotal) > 0 }"
+      >
+        <span class="summary-label">{{ repairStatusNames[repairStatus] }}工单</span>
+        <div class="summary-value">
+          <strong>{{ number(activeRepairsTotal) }}</strong>
+          <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+        </div>
+      </RouterLink>
+      <RouterLink to="/equipment" class="summary-card">
+        <span class="summary-label">设备总量</span>
+        <div class="summary-value">
+          <strong>{{
+            errors.overview || loading ? '—' : number(data.overview?.equipmentCount)
+          }}</strong>
+          <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+        </div>
+      </RouterLink>
+      <small class="summary-scope">按当前账号管理范围展示</small>
+    </nav>
     <div class="workbench-queues">
       <section class="workbench-queue" aria-labelledby="reservation-queue-heading">
         <header>
           <div>
-            <h2 id="reservation-queue-heading">预约审核</h2>
+            <div class="queue-heading-row">
+              <h2 id="reservation-queue-heading">预约审核</h2>
+              <span v-if="pendingReservationsTotal != null" class="queue-count">{{
+                number(pendingReservationsTotal)
+              }}</span>
+            </div>
             <p>最近提交的待审核申请 · 最多 5 条</p>
           </div>
           <RouterLink to="/reservation-review?status=0">全部预约</RouterLink>
@@ -78,7 +110,7 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
           <li v-for="row in data.reservations.records" :key="row.id">
             <div class="record-title">
               <h3>{{ row.equipmentName || `设备 #${row.equipmentId}` }}</h3>
-              <span class="record-status">待审核</span>
+              <span class="record-status status-pending">待审核</span>
             </div>
             <p v-if="row.labName" class="record-lab">{{ row.labName }}</p>
             <p class="reservation-period">
@@ -89,12 +121,13 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
             <footer>
               <small>预约 #{{ row.id }} · 申请于 {{ time(row.applyTime) }}</small
               ><el-button
-                v-if="rowActions('reservation', row, profile).includes('audit')"
+                v-if="rowActions('reservation', row, profile, now).includes('audit')"
                 type="primary"
                 plain
                 @click="$emit('action', 'audit', row)"
                 >审核预约</el-button
               >
+              <small v-else>审核窗口已关闭，请刷新查看状态</small>
             </footer>
           </li>
         </ol>
@@ -112,7 +145,12 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
       >
         <header>
           <div>
-            <h2 id="repair-queue-heading">维修待办</h2>
+            <div class="queue-heading-row">
+              <h2 id="repair-queue-heading">维修待办</h2>
+              <span v-if="activeRepairsTotal != null" class="queue-count">{{
+                number(activeRepairsTotal)
+              }}</span>
+            </div>
             <p>所选状态最近提交的工单 · 最多 5 条</p>
           </div>
           <RouterLink :to="`/repairs?status=${repairStatus}`">全部工单</RouterLink>
@@ -140,7 +178,9 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
           <li v-for="row in data.repairs.records" :key="row.id">
             <div class="record-title">
               <h3>{{ row.equipmentName || `设备 #${row.equipmentId}` }}</h3>
-              <span class="record-status">{{ repairStatusNames[row.status] }}</span>
+              <span class="record-status" :class="repairStatusTone(row.status)">{{
+                repairStatusNames[row.status]
+              }}</span>
             </div>
             <p v-if="row.labName" class="record-lab">{{ row.labName }}</p>
             <p class="record-description">{{ row.description }}</p>
@@ -149,15 +189,19 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
               由处理人 ID {{ row.handlerId || '未提供' }} 继续处理
             </p>
             <footer>
-              <el-button text @click="$emit('action', 'records', row)">工单详情</el-button
-              ><el-button
-                v-for="action in actionable(row)"
-                :key="action"
-                type="primary"
-                plain
-                @click="$emit('action', action, row)"
-                >{{ actionNames[action] }}</el-button
+              <el-button text class="detail-link" @click="$emit('action', 'records', row)"
+                >工单详情</el-button
               >
+              <div class="record-actions">
+                <el-button
+                  v-for="action in actionable(row)"
+                  :key="action"
+                  type="primary"
+                  plain
+                  @click="$emit('action', action, row)"
+                  >{{ actionNames[action] }}</el-button
+                >
+              </div>
             </footer>
           </li>
         </ol>
@@ -180,8 +224,15 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
         compact
         @retry="$emit('refresh')"
       />
-      <template v-else
-        ><ul>
+      <template v-else>
+        <div v-if="!loading && healthTotal > 0" class="health-bar" aria-hidden="true">
+          <span
+            v-for="[label, value, color] in deviceStates"
+            :key="label"
+            :style="{ flexGrow: Math.max(0, Number(value) || 0), background: color }"
+          />
+        </div>
+        <ul>
           <li v-for="[label, value, color] in deviceStates" :key="label">
             <i :style="{ background: color }" />{{ label
             }}<strong>{{ loading ? '—' : number(value) }}</strong>
@@ -225,28 +276,63 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
   color: var(--ink-500);
 }
 .workbench-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-2) 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: stretch;
 }
-.workbench-summary span {
-  display: inline-flex;
-  align-items: baseline;
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand-500);
+  border-radius: var(--r-sm);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 160ms var(--motion-ease),
+    background-color 160ms var(--motion-ease);
+}
+.summary-card.is-urgent {
+  border-left-color: var(--warning);
+}
+.summary-card:hover {
+  border-color: var(--brand-300);
+  background: var(--brand-50);
+}
+.summary-card:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
+}
+.summary-label {
+  font-size: var(--fs-xs);
+  color: var(--ink-500);
+}
+.summary-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--sp-1);
 }
-.workbench-summary strong {
+.summary-value strong {
   font-size: var(--fs-lg);
   color: var(--ink-900);
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
-.workbench-summary small {
-  align-self: center;
+.summary-value .el-icon {
+  color: var(--brand-600);
+  font-size: var(--fs-sm);
+}
+.summary-scope {
+  grid-column: 1 / -1;
   color: var(--ink-500);
-  margin-left: auto;
   font-size: var(--fs-xs);
+  margin-top: -8px;
 }
 .workbench-queues {
   display: grid;
@@ -269,6 +355,20 @@ const actionable = (row) => actions(row).filter((action) => action !== 'records'
   padding: var(--sp-2);
   align-items: baseline;
 }
+.queue-heading-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.queue-count {
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 h2 {
   margin: 0;
   font-size: var(--fs-lg);
@@ -284,6 +384,11 @@ header a {
   flex-shrink: 0;
   color: var(--brand-600);
   font-size: var(--fs-sm);
+  border-radius: 4px;
+}
+header a:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
 }
 .workbench-records {
   margin: 0;
@@ -299,22 +404,34 @@ header a {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--sp-1);
-  align-items: baseline;
+  align-items: center;
 }
 h3 {
   font-size: var(--fs-md);
   color: var(--ink-900);
   margin: 0;
-  line-height: 1.6;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .record-status {
-  font-size: var(--fs-sm);
+  padding: 1px 9px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.status-pending {
+  background: var(--warning-soft);
   color: var(--warning);
+}
+.status-active {
+  background: var(--info-soft);
+  color: var(--info);
 }
 .workbench-records p {
   margin: var(--sp-1) 0;
-  line-height: 1.7;
+  line-height: 1.65;
   font-size: var(--fs-sm);
 }
 .record-lab,
@@ -322,10 +439,15 @@ h3 {
   color: var(--ink-500);
 }
 .reservation-period {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0 var(--sp-1);
+  gap: 0 6px;
+  padding: 4px 10px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
   color: var(--ink-900);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .record-description {
@@ -346,6 +468,16 @@ footer {
 footer small {
   color: var(--ink-500);
   font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.detail-link {
+  padding-inline: 8px;
+  margin-left: -8px;
+}
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
 }
 footer .el-button + .el-button {
   margin-left: 0;
@@ -355,6 +487,19 @@ footer .el-button + .el-button {
 }
 .handler-note {
   color: var(--ink-500);
+}
+.health-bar {
+  display: flex;
+  height: 10px;
+  gap: 2px;
+  margin: 0 var(--sp-2) var(--sp-2);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+.health-bar span {
+  flex-basis: 0;
+  min-width: 0;
 }
 .workbench-health ul {
   list-style: none;
@@ -400,11 +545,11 @@ footer .el-button + .el-button {
     flex-shrink: 0;
   }
   .workbench-summary {
-    gap: var(--sp-1) var(--sp-2);
+    grid-template-columns: 1fr;
+    gap: var(--sp-1);
   }
-  .workbench-summary small {
-    margin-left: 0;
-    width: 100%;
+  .summary-scope {
+    margin-top: 0;
   }
   .workbench-health li {
     min-width: 110px;
@@ -418,6 +563,11 @@ footer .el-button + .el-button {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .summary-card {
+    transition: none;
   }
 }
 </style>

@@ -113,10 +113,18 @@ function setTime(index, value) {
     /></el-form-item>
   </template>
   <template v-if="action === 'audit'">
-    <p>
-      预约 #{{ row.id }} · 设备 {{ row.equipmentId }}<br />{{ row.startTime }} 至 {{ row.endTime
-      }}<br />用途：{{ row.purpose }}
-    </p>
+    <dl class="audit-summary">
+      <dt>预约对象</dt>
+      <dd>
+        <strong>{{ row.equipmentName || `设备 #${row.equipmentId}` }}</strong>
+        <span v-if="row.labName" class="audit-meta"> · {{ row.labName }}</span>
+        <span class="audit-meta">（预约 #{{ row.id }}）</span>
+      </dd>
+      <dt>使用时段</dt>
+      <dd class="audit-period">{{ row.startTime }} 至 {{ row.endTime }}</dd>
+      <dt>预约用途</dt>
+      <dd>{{ row.purpose || '未填写用途' }}</dd>
+    </dl>
     <el-form-item label="审核结果" required
       ><el-radio-group v-model="form.approved"
         ><el-radio :value="true">通过</el-radio
@@ -147,13 +155,13 @@ function setTime(index, value) {
 
 <style scoped>
 .workflow-hint {
-  color: #64748b;
-  font-size: 13px;
+  color: var(--ink-500);
+  font-size: var(--fs-xs);
   line-height: 1.6;
 }
 .reservation-time-error {
-  color: #c45656;
-  font-size: 13px;
+  color: var(--danger);
+  font-size: var(--fs-xs);
   line-height: 1.7;
   margin: -6px 0 12px;
 }
@@ -161,14 +169,42 @@ function setTime(index, value) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--sp-1) 12px;
   margin-bottom: 12px;
 }
 .reservation-time-shortcut .el-button {
   min-height: 36px;
 }
 .reservation-time-shortcut span {
-  color: #64748b;
-  font-size: 12px;
+  color: var(--ink-500);
+  font-size: var(--fs-xs);
+}
+.audit-summary {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 6px 12px;
+  margin: 0 0 var(--sp-2);
+  padding: 12px var(--sp-2);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.audit-summary dt {
+  color: var(--ink-500);
+}
+.audit-summary dd {
+  margin: 0;
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+.audit-meta {
+  color: var(--ink-500);
+  font-size: var(--fs-xs);
+}
+.audit-period {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 </style>

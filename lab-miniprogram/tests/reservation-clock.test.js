@@ -73,6 +73,20 @@ test('hide and unload remove scheduled updates; later show reloads eligibility o
   } finally { h.restore() }
 })
 
+test('manager audit disappears at start without polling or enabling student actions',async()=>{
+  const h=harness('2026-11-03T09:59:59+08:00')
+  try {
+    session.save({token:'A',expiresIn:7200,user:{id:1,role:'admin'}})
+    api.reservationPage=api.reservations
+    await h.page.onShow()
+    assert.equal(h.page.data.rows[2].canAudit,true)
+    h.advance(1000)
+    assert.equal(h.page.data.rows[2].canAudit,false)
+    assert.ok(h.page.data.rows.every(row=>!row.canSignIn&&!row.canCancel))
+    assert.equal(h.requests(),1)
+  } finally { h.restore() }
+})
+
 test('a changed account cannot update the previous account rows when a timer fires', async () => {
   const h = harness('2026-11-03T09:59:59+08:00')
   try {

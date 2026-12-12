@@ -108,6 +108,20 @@ class PendingExpiryServiceTest {
             for(int current:new int[]{1,2,3,4,5}) {Fixture done=new Fixture(START.plusSeconds(1));done.status.set(current);done.service.processPendingExpiry(1L);assertEquals(current,done.status.get());verify(done.rm,never()).update(isNull(),any());}
         });
     }
+    @Test void onlyMaintenanceCanClosePendingAtStart() {
+        withAuth(()->{
+            Fixture early = new Fixture(START.minusSeconds(1));
+            early.reject();
+            assertEquals(2, early.status.get());
+            Fixture due = new Fixture(START);
+            assertThrows(BusinessException.class, due::reject);
+            assertThrows(BusinessException.class, due::approve);
+            assertEquals(0, due.status.get());
+            due.service.processPendingExpiry(1L);
+            assertEquals(5, due.status.get());
+            verifyNoInteractions(due.blacklist);
+        });
+    }
     @Test void simultaneousMaintenanceApprovalRejectionAndCancellationRespectLockAndBoundary() {
         withAuth(()->{
             for(String competitor:new String[]{"approve","reject","cancel"}) {
@@ -117,8 +131,7 @@ class PendingExpiryServiceTest {
                         Future<?> a=pool.submit(()->{await(go);f.service.processPendingExpiry(1L);});
                         Future<?> b=pool.submit(()->{await(go);try {if(competitor.equals("approve"))f.approve();else if(competitor.equals("reject"))f.reject();else f.cancel();}catch(BusinessException expected){}});
                         go.countDown();a.get(5,TimeUnit.SECONDS);b.get(5,TimeUnit.SECONDS);
-                        if(competitor.equals("reject"))assertTrue(f.status.get()==2||f.status.get()==5);
-                        else assertEquals(5,f.status.get());
+                        assertEquals(5,f.status.get());
                         verify(f.rm,atMost(1)).update(isNull(),any());verifyNoInteractions(f.blacklist);
                     } catch(Exception ex) {throw new AssertionError(ex);} finally {pool.shutdownNow();}
                 }

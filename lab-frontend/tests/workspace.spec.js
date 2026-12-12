@@ -46,6 +46,15 @@ describe('role workspace contracts', () => {
     expect(Object.keys(result.errors)).toHaveLength(3)
     expect(Object.keys(result.data)).toHaveLength(0)
   })
+  it.each([null, '', false, -1, 1.5, ' ', 0])(
+    'rejects invalid total %j for a nonempty queue',
+    async (total) => {
+      request.mockResolvedValue({ records: [{ id: 1 }], total })
+      const result = await getWorkspace('admin')
+      expect(result.errors.repairs).toContain('格式')
+      expect(result.data.reservations).toBeUndefined()
+    },
+  )
   it('unknown role fails before any request', async () => {
     await expect(getWorkspace('guest')).rejects.toThrow('角色')
     expect(request).not.toHaveBeenCalled()

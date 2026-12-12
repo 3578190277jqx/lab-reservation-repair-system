@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { getReservationSchedule } from '@/api/reservation'
 import { getToken } from '@/utils/auth'
 import { useUserStore } from '@/stores/user'
@@ -19,13 +19,21 @@ export function useReservationSchedule(input) {
     },
     { immediate: true },
   )
+  const selected = computed(() => {
+    const start = beijingTime(input.startTime)
+    const end = beijingTime(input.endTime)
+    return Number.isFinite(start) && Number.isFinite(end) && start < end
+      ? { start, end, startTime: input.startTime, endTime: input.endTime }
+      : null
+  })
   const conflict = computed(() => {
-    const start = beijingTime(input.startTime),
-      end = beijingTime(input.endTime)
+    if (!selected.value) return false
+    const { start, end } = selected.value
     return !!schedule.value?.slots.some(
       (slot) => start < beijingTime(slot.endTime) && end > beijingTime(slot.startTime),
     )
   })
+  const checkedAt = shallowRef(Date.now())
   async function load() {
     const id = ++sequence,
       token = getToken(),
@@ -42,6 +50,7 @@ export function useReservationSchedule(input) {
       })
       if (id !== sequence || token !== getToken() || role !== user.role) return
       if (!data || !Array.isArray(data.slots)) throw new Error('占用时段返回格式错误')
+      checkedAt.value = Date.now()
       schedule.value = data
     } catch (e) {
       if (id === sequence && token === getToken() && role === user.role)
@@ -58,5 +67,5 @@ export function useReservationSchedule(input) {
   onBeforeUnmount(() => {
     sequence++
   })
-  return { date, schedule, loading, error, conflict, load }
+  return { date, schedule, loading, error, conflict, selected, checkedAt, load }
 }

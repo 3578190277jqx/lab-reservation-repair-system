@@ -1,6 +1,8 @@
 <script setup>
 import { RefreshRight } from '@element-plus/icons-vue'
+import { watch } from 'vue'
 import { roleTitle } from '@/utils/role-ui'
+import { reservationReference } from '@/utils/reservation-detail'
 import { useResourceTable } from '@/composables/useResourceTable'
 import WorkflowDialog from '@/components/WorkflowDialog.vue'
 import ReservationDetail from '@/components/ReservationDetail.vue'
@@ -50,6 +52,15 @@ const {
   changeSize,
   getAppliedFilters,
 } = useResourceTable()
+
+watch(
+  [() => route.query.reservationId, () => route.name, () => user.role, reservationDetail],
+  ([value, name, role, detail]) => {
+    const id = reservationReference(value)
+    if (name === 'reservations' && role === 'student' && id) detail?.open({ id })
+  },
+  { flush: 'post' },
+)
 
 function changeRepairScope() {
   page.current = 1

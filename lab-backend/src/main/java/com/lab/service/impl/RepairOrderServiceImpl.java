@@ -193,9 +193,12 @@ public class RepairOrderServiceImpl extends ServiceImpl<RepairOrderMapper, Repai
                 setEquipmentStatus(equipment, 2, now);
                 baseMapper.closeInterruptedUsage(equipment.getId(), now);
                 // 与取消使用相同条件记录事件；仅在本事务提交后可被站内发布任务看到。
-                faultOutboxStore.recordAffected(orderId, equipment.getId(), now);
-                baseMapper.cancelAffectedReservations(equipment.getId(), now,
+                int notifications = faultOutboxStore.recordAffected(orderId, equipment.getId(), now);
+                int cancelled = baseMapper.cancelAffectedReservations(equipment.getId(), now,
                         "设备故障，工单" + order.getOrderNo() + "受理后系统取消预约");
+                if (notifications != cancelled) {
+                    throw new IllegalStateException("故障通知与取消预约数量不一致，已中止受理");
+                }
             } else if (target == RepairStatusEnum.COMPLETED) {
                 restoreEquipment(equipment, orderId, now);
             }

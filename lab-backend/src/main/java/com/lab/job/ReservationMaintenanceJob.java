@@ -8,6 +8,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 
 /**
  * 预约维护任务。
@@ -25,24 +27,34 @@ public class ReservationMaintenanceJob {
 
     private final ReservationService reservationService;
 
+    private final RedissonClient redisson;
+
+    // 高频任务只查待审核记录，不重复执行设备和使用日志扫描。
+    @Scheduled(fixedDelayString = "${app.reservation.pending-delay-ms:15000}",
+            initialDelayString = "${app.reservation.scan-initial-delay-ms:10000}")
+    public void expirePending() {
+        runOnce("pending", this::processPendingExpiries);
+    }
+
     @Scheduled(fixedDelayString = "${app.reservation.scan-delay-ms:60000}",
             initialDelayString = "${app.reservation.scan-initial-delay-ms:10000}")
     public void sweep() {
-        // 各项维护分别捕获异常，某一项暂时失败不妨碍其他维护继续运行。
+        runOnce("no-show", this::processNoShows);
+        runOnce("finished", this::releaseFinishedEquipment);
+    }
+
+    // 同一类扫描只允许一个实例同时执行。失败时下轮重试，逐条业务锁和条件更新仍是最终保障。
+    private void runOnce(String task, Runnable scan) {
         try {
-            processPendingExpiries();
+            RLock lock = redisson.getLock("reservation:maintenance:" + task);
+            if (!lock.tryLock()) return;
+            try {
+                scan.run();
+            } finally {
+                lock.unlock();
+            }
         } catch (RuntimeException ex) {
-            log.error("扫描审核超时预约失败，将在下一轮重试", ex);
-        }
-        try {
-            processNoShows();
-        } catch (RuntimeException ex) {
-            log.error("扫描到期未签到预约失败，将在下一轮重试", ex);
-        }
-        try {
-            releaseFinishedEquipment();
-        } catch (RuntimeException ex) {
-            log.error("扫描已结束预约的设备失败，将在下一轮重试", ex);
+            log.error("预约维护失败，task={}，将在下一轮重试", task, ex);
         }
     }
 

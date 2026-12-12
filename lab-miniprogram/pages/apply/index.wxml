@@ -1,13 +1,60 @@
-<view class="page"><view class="card"><view class="title">申请预约</view><view class="name">{{equipment.name || '读取设备信息中'}}</view><view class="hint">以下时间均为北京时间；时段冲突和黑名单由服务器校验。</view><text class="label">开始时间</text><view class="row"><picker mode="date" value="{{startDate}}" data-field="startDate" bindchange="input"><view class="picker">{{startDate}}</view></picker><picker mode="time" value="{{startClock}}" data-field="startClock" bindchange="input"><view class="picker">{{startClock}}</view></picker></view><text class="label">结束时间</text><view class="row"><picker mode="date" value="{{endDate}}" data-field="endDate" bindchange="input"><view class="picker">{{endDate}}</view></picker><picker mode="time" value="{{endClock}}" data-field="endClock" bindchange="input"><view class="picker">{{endClock}}</view></picker></view><view class="schedule-panel">
-<view class="name">设备占用时段</view>
-<view class="row"><picker mode="date" value="{{scheduleDate}}" bindchange="chooseScheduleDate"><view class="picker">{{scheduleDate}}</view></picker><button size="mini" bindtap="loadSchedule" loading="{{scheduleLoading}}" disabled="{{scheduleLoading}}">刷新</button></view>
-<view class="hint">待审核也占用时段。跨日申请请分别查看各日期。</view>
-<view wx:if="{{scheduleLoading}}" class="hint">正在加载占用时段…</view>
-<view wx:elif="{{scheduleError}}" class="error">{{scheduleError}}</view>
-<block wx:elif="{{schedule}}">
-<view wx:if="{{!schedule.bookable}}" class="error">{{schedule.reason}}</view>
-<view wx:for="{{schedule.slots}}" wx:key="index" class="schedule-slot"><view>{{item.startTime}}</view><view>至 {{item.endTime}}</view><view class="hint">{{item.status === 0 ? '待审核' : '已通过'}}</view></view>
-<view wx:if="{{!schedule.slots.length}}" class="hint">该日期暂无待审核或已通过预约。</view>
-<view wx:if="{{schedule.truncated}}" class="error">仅显示前200条，未显示时段不代表空闲。</view>
-</block><view class="hint">占用情况可能变化，最终以提交时检查为准。</view>
-</view><text class="label">预约用途</text><textarea data-field="purpose" bindinput="input" maxlength="500" placeholder="说明课程或实验用途"/><view wx:if="{{error}}" class="error">{{error}}</view><button wx:if="{{!equipment}}" bindtap="load">重新读取设备</button><button class="primary" bindtap="submit" disabled="{{busy || !equipment}}" loading="{{busy}}">提交申请</button></view></view>
+<view class="page">
+  <view class="card">
+    <view class="title">申请预约</view>
+    <view class="name">{{equipment.name || '读取设备信息中'}}</view>
+    <view class="hint">以下时间均为北京时间。</view>
+    <text class="label">开始时间</text>
+    <view class="row">
+      <picker mode="date" value="{{startDate}}" data-field="startDate" bindchange="input" disabled="{{busy}}"><view class="picker">{{startDate}}</view></picker>
+      <picker mode="time" value="{{startClock}}" data-field="startClock" bindchange="input" disabled="{{busy}}"><view class="picker">{{startClock}}</view></picker>
+    </view>
+    <text class="label">结束时间</text>
+    <view class="row">
+      <picker mode="date" value="{{endDate}}" data-field="endDate" bindchange="input" disabled="{{busy}}"><view class="picker">{{endDate}}</view></picker>
+      <picker mode="time" value="{{endClock}}" data-field="endClock" bindchange="input" disabled="{{busy}}"><view class="picker">{{endClock}}</view></picker>
+    </view>
+
+    <view class="schedule-panel">
+      <view class="name">设备排期</view>
+      <view class="row">
+        <picker mode="date" value="{{scheduleDate}}" bindchange="chooseScheduleDate"><view class="picker">{{scheduleDate}}</view></picker>
+        <button size="mini" bindtap="loadSchedule" loading="{{scheduleLoading}}" disabled="{{scheduleLoading}}">刷新</button>
+      </view>
+      <view wx:if="{{selectedRange}}" class="selected-slot">
+        <text class="tag status-1">当前选择</text>
+        <view>{{selectedRange}}</view>
+      </view>
+      <view class="hint">待审核预约也占用时段，跨日请按日期分别查看。</view>
+      <view wx:if="{{scheduleLoading}}" class="schedule-message">正在加载排期…</view>
+      <view wx:elif="{{scheduleError}}" class="error">
+        <view>{{scheduleError}}</view>
+        <button size="mini" bindtap="loadSchedule">重试排期</button>
+      </view>
+      <block wx:elif="{{schedule}}">
+        <view wx:if="{{!schedule.bookable}}" class="error">{{schedule.reason || '该设备暂不可预约'}}</view>
+        <view wx:if="{{schedule.truncated}}" class="error">当前仅显示部分占用记录，无法判断空闲时段。</view>
+        <block wx:elif="{{schedule.bookable}}">
+          <view wx:if="{{!available.length}}" class="schedule-message">该日期暂无可预约时段，请查看其他日期。</view>
+          <view wx:for="{{available}}" wx:key="start" class="schedule-slot">
+            <text class="tag">可预约</text>
+            <text>{{item.start}} 至 {{item.end}}</text>
+          </view>
+        </block>
+        <view wx:for="{{schedule.slots}}" wx:key="index" class="schedule-slot occupied-slot">
+          <text class="tag status-3">已占用 · {{item.status === 0 ? '待审核' : '已通过'}}</text>
+          <view>{{item.startTime}} 至 {{item.endTime}}</view>
+        </view>
+      </block>
+      <view class="hint">排期可能变化，最终以提交时检查为准。</view>
+    </view>
+
+    <text class="label">预约用途</text>
+    <textarea value="{{purpose}}" data-field="purpose" bindinput="input" maxlength="500" disabled="{{busy}}" placeholder="说明课程或实验用途"/>
+    <view wx:if="{{error}}" class="error">
+      <view wx:if="{{submitErrorTitle}}" class="strong">{{submitErrorTitle}}</view>
+      <view>{{error}}</view>
+    </view>
+    <button wx:if="{{!equipment}}" bindtap="load">重新读取设备</button>
+    <button class="primary" bindtap="submit" disabled="{{busy || !equipment}}" loading="{{busy}}">提交申请</button>
+  </view>
+</view>

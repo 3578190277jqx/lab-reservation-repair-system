@@ -1,3 +1,4 @@
+const ui = require('../../utils/ui')
 const session = require('../../utils/session')
 const appearance = require('../../utils/appearance')
 const workspace = require('../../utils/workspace')
@@ -36,6 +37,10 @@ Page({
     if (!['reservations', 'repairs'].includes(kind)) return
     const panel = this.data[kind], row = panel && panel.rows.find(item => String(item.id) === String(id))
     if (!row || row.status !== 0) return
+    if (kind === 'reservations' && !ui.canAudit(row)) {
+      wx.showToast({ title: '审核窗口已关闭，请刷新', icon: 'none' })
+      return
+    }
     wx.setStorageSync('lab_manage_context', { token: session.read().token, kind, row })
     wx.navigateTo({ url: '/pages/manage/index?kind=' + kind + '&id=' + encodeURIComponent(id) + '&action=' + (kind === 'reservations' ? 'audit' : 'accept') })
   }

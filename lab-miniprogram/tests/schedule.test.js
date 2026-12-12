@@ -26,3 +26,38 @@ test('network failures explain domain timeout TLS and offline without echoing ra
  assert.match(networkMessage({errMsg:'request:fail network is down'},'fallback'),/断开/)
  assert.equal(networkMessage({errMsg:'secret-token=123'},'fallback'),'fallback')
 })
+
+test('future gaps separate occupied and selected ranges; incomplete data is not treated as free', async () => {
+  const p = page()
+  const date = '2099-01-01'
+  p.setData({ scheduleDate: date, startDate: date, endDate: date })
+  const slots = [{ startTime: date + ' 10:00:00', endTime: date + ' 11:00:00', status: 0 }]
+  api.schedule = async () => ({ bookable: true, slots })
+  await p.loadSchedule()
+  assert.deepEqual(p.data.available, [
+    { start: '00:00', end: '10:00' },
+    { start: '11:00', end: '24:00' },
+  ])
+  assert.equal(p.data.selectedRange, date + ' 09:00 至 ' + date + ' 10:00')
+  api.schedule = async () => ({ bookable: true, truncated: true, slots })
+  await p.loadSchedule()
+  assert.deepEqual(p.data.available, [])
+})
+
+test('submission conflict preserves the form and refreshes schedule', async () => {
+  const p = page()
+  const date = '2099-01-01'
+  let queried
+  p.setData({ equipment: { id: 1 }, purpose: '课程实验', startDate: date, endDate: date })
+  api.apply = async () => { throw Object.assign(new Error('预约时段已被占用'), { code: 40901 }) }
+  api.schedule = async (params) => {
+    queried = params.date
+    return { bookable: true, slots: [] }
+  }
+  await p.submit()
+  assert.equal(queried, date)
+  assert.equal(p.data.purpose, '课程实验')
+  assert.equal(p.data.startClock, '09:00')
+  assert.equal(p.data.submitErrorTitle, '预约时段冲突')
+  assert.equal(p.data.busy, false)
+})

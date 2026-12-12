@@ -69,6 +69,21 @@ test('home workspace retains the expired status text in recent personal reservat
   assert.equal(result.reservations.rows[0].statusText, '审核超时')
 })
 
+test('manager dashboard ignores late results after account switch', async () => {
+  session.save({ token: 'old', expiresIn: 3600, user: { id: 2, role: 'admin' } })
+  const p = instance(statsDefinition)
+  let finish
+  api.overview = () => new Promise(resolve => { finish = resolve })
+  const pending = p.onShow()
+  p.onHide()
+  session.save({ token: 'new', expiresIn: 3600, user: { id: 3, role: 'lab_admin' } })
+  api.overview = async () => ({ equipmentCount: 1 })
+  await p.onShow()
+  finish({ equipmentCount: 99 })
+  await pending
+  assert.equal(p.data.rows.find(row => row.name === '设备总数')?.value, 1)
+})
+
 test('manager overview shows the timeout count only when the server supplies it', async () => {
   session.save({ token: 'manager-token', expiresIn: 3600, user: { id: 2, role: 'lab_admin' } })
   const p = instance(statsDefinition)

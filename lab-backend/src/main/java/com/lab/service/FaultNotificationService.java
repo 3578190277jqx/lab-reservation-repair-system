@@ -7,7 +7,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -33,7 +32,7 @@ public class FaultNotificationService {
     public Page<Map<String,Object>> contactTodos(long actor,boolean admin,long current,long size) {
         LocalDateTime now=LocalDateTime.now(clock);
         String where=" WHERE n.confirmed_at IS NULL AND n.contacted_at IS NULL AND r.end_time>? AND n.start_time<=?";
-        List<Object> params=new ArrayList<>();params.add(Timestamp.valueOf(now));params.add(Timestamp.valueOf(now.plusHours(24)));
+        List<Object> params=new ArrayList<>();params.add(now);params.add(now.plusHours(24));
         if (!admin) { where+=" AND l.admin_id=? AND l.deleted=0";params.add(actor); }
         return query(where,params.toArray(),true,current,size);
     }
@@ -52,7 +51,7 @@ public class FaultNotificationService {
             throw new BusinessException(ResultCode.NOT_FOUND);
     }
     private int count(String sql,Object... args) { Integer n=jdbc.queryForObject(sql,Integer.class,args);return n==null?0:n; }
-    private Timestamp time(){return Timestamp.valueOf(LocalDateTime.now(clock));}
+    private LocalDateTime time(){return LocalDateTime.now(clock);}
     private Page<Map<String,Object>> query(String where,Object[] params,boolean manager,long current,long size) {
         long page=Math.max(1,current), limit=Math.max(1,Math.min(100,size));
         long total=count("SELECT COUNT(*)"+FROM+where,params);

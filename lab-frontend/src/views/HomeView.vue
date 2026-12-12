@@ -72,6 +72,7 @@ function progress(status) {
       :repair-status="repairStatus"
       :profile="user.user"
       :date="date"
+      :now="now"
       @refresh="refresh"
       @repair-status="changeRepairStatus"
       @action="(action, row) => workflow?.open(action, row)"

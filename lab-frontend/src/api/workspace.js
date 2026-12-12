@@ -1,3 +1,4 @@
+import { validQueuePage } from '@/utils/queue-page'
 import request from '@/utils/request'
 
 /** 首页仅发出当前角色允许的请求；每块独立报错，失败不能当成零条数据。 */
@@ -25,11 +26,7 @@ export async function getWorkspace(role, { repairStatus = 0 } = {}) {
   results.forEach((result, index) => {
     const key = keys[index]
     if (result.status === 'rejected') errors[key] = result.reason?.message || '加载失败，请重试'
-    else if (
-      !result.value ||
-      (key !== 'overview' &&
-        (!Array.isArray(result.value.records) || !Number.isFinite(Number(result.value.total))))
-    )
+    else if (!result.value || (key !== 'overview' && !validQueuePage(result.value)))
       errors[key] = '服务返回的数据格式不正确'
     else data[key] = result.value
   })

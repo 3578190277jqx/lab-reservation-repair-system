@@ -1,3 +1,4 @@
+import { validQueuePage } from '@/utils/queue-page'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { getToken } from '@/utils/auth'
@@ -69,13 +70,7 @@ export function useWorkspace() {
     try {
       const result = await getRepairPage({ current: 1, size: 5, status })
       if (id !== repairSequence || !current(token, role)) return
-      if (
-        !result ||
-        !Array.isArray(result.records) ||
-        !Number.isFinite(Number(result.total)) ||
-        Number(result.total) < 0
-      )
-        throw new Error('服务返回的数据格式不正确')
+      if (!validQueuePage(result)) throw new Error('服务返回的数据格式不正确')
       data.value = { ...data.value, repairs: result }
     } catch (e) {
       if (id === repairSequence && current(token, role))

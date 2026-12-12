@@ -7,3 +7,5 @@ Dockerfile text eol=lf
 *.png binary
 *.jpg binary
 *.woff2 binary
+lab-frontend/**/*.vue text eol=lf
+lab-frontend/**/*.js text eol=lf

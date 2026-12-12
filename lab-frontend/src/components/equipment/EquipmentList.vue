@@ -12,16 +12,20 @@ const statusNames = ['可用', '已有预约', '维修中', '已报废']
       <div class="device-copy">
         <div class="device-title">
           <h3>{{ row.name }}</h3>
-          <span class="device-state" :class="`state-${row.status}`">{{
-            statusNames[row.status] || '状态未登记'
-          }}</span>
+          <span class="device-state" :class="`state-${row.status}`">
+            <i class="state-dot" aria-hidden="true" />{{ statusNames[row.status] || '状态未登记' }}
+          </span>
         </div>
-        <p>{{ row.model || '型号未登记' }}</p>
-        <p>
-          {{ row.labName || `实验室 #${row.labId}`
-          }}<span v-if="row.labLocation"> · {{ row.labLocation }}</span>
+        <p class="device-meta">
+          <span>{{ row.model || '型号未登记' }}</span>
+          <span class="meta-sep" aria-hidden="true">·</span>
+          <span>{{ row.labName || `实验室 #${row.labId}` }}</span>
+          <template v-if="row.labLocation">
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span>{{ row.labLocation }}</span>
+          </template>
         </p>
-        <small>{{ row.equipmentCode || `设备 #${row.id}` }}</small>
+        <small class="device-code">{{ row.equipmentCode || `设备 #${row.id}` }}</small>
       </div>
       <el-button
         :type="selectedId === row.id ? 'primary' : 'default'"
@@ -50,10 +54,14 @@ const statusNames = ['可用', '已有预约', '维修中', '已报废']
 li {
   display: flex;
   gap: var(--sp-2);
-  padding: var(--sp-2);
+  padding: 12px var(--sp-2);
   align-items: center;
   border-bottom: 1px solid var(--line);
   border-left: 3px solid transparent;
+  transition: background-color 160ms var(--motion-ease);
+}
+li:hover {
+  background: var(--canvas);
 }
 li:last-child {
   border-bottom: 0;
@@ -63,8 +71,8 @@ li.selected {
   border-left-color: var(--brand-600);
 }
 .device-mark {
-  width: 48px;
-  flex: 0 0 48px;
+  width: 44px;
+  flex: 0 0 44px;
   color: var(--brand-600);
 }
 .device-mark svg {
@@ -78,38 +86,61 @@ li.selected {
 .device-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
+  align-items: center;
+  gap: 6px 10px;
 }
 h3 {
   margin: 0;
   font-size: var(--fs-md);
   color: var(--ink-900);
-  line-height: 1.6;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
-p {
-  margin: 4px 0;
+.device-meta {
+  margin: 4px 0 2px;
   font-size: var(--fs-sm);
-  line-height: 1.6;
+  color: var(--ink-700);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
-small {
+.meta-sep {
+  margin: 0 6px;
+  color: var(--ink-400);
+}
+.device-code {
   color: var(--ink-500);
   font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 .device-state {
-  font-size: var(--fs-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 9px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.7;
+  background: var(--surface-muted);
   color: var(--ink-500);
   white-space: nowrap;
 }
+.state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-round);
+  background: currentColor;
+}
 .state-0 {
+  background: var(--success-soft);
   color: var(--success);
 }
 .state-1 {
+  background: var(--info-soft);
   color: var(--info);
 }
 .state-2 {
+  background: var(--warning-soft);
   color: var(--warning);
 }
 @media (max-width: 699px) {
@@ -128,6 +159,11 @@ small {
   li > .el-button {
     margin-left: 48px;
     min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  li {
+    transition: none;
   }
 }
 </style>

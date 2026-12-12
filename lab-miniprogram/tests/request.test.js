@@ -19,7 +19,7 @@ test('request compatibility, authentication, upload and image boundaries', async
   assert.equal(captured.url, require('../config').baseURL.replace(/\/$/,'')+'/equipment/page')
   await api.login({ username: 'a', password: 'b' }); assert.equal(captured.header.Authorization, undefined)
   reply = { statusCode: 409, data: { code: 40901, message: '时段已被占用' } }
-  await assert.rejects(api.apply({}), /时段已被占用/); assert.ok(session.read())
+  await assert.rejects(api.apply({}), { code: 40901, message: '时段已被占用' }); assert.ok(session.read())
   reply = { statusCode: 401, data: { code: 401, message: 'expired' } }
   await assert.rejects(api.info(), /expired/); assert.equal(session.read(), null); assert.equal(redirects, 1)
   login(); uploadReply = { statusCode: 200, data: JSON.stringify({ code: 200, data: { imageUrl: '/file/images/1/' + 'a'.repeat(32) + '.png' } }) }

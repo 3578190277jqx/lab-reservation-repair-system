@@ -9,7 +9,7 @@ export function buildAssistantHistory(messages) {
 export const assistantModes = {
   model: 'AI生成 · 仅供参考', guide: '系统操作指南（未启用文字模型）',
   navigation: '系统导航', unavailable: '模型暂不可用 · 操作指南',
-  busy: '助手繁忙 · 操作指南', error: '发送失败',
+  busy: '助手繁忙 · 操作指南', error: '发送失败', stopped: '已停止等待',
 }
 
 export function readAssistantAnswer(response) {

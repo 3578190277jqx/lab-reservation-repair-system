@@ -1,5 +1,12 @@
 import reservation from '../resources/reservation'
 
+export function reservationReference(value) {
+  const id = Number.isSafeInteger(value) ? String(value) : value
+  if (typeof id !== 'string' || !/^[1-9]\d{0,18}$/.test(id)) return null
+  if (id.length === 19 && id > '9223372036854775807') return null
+  return id
+}
+
 export function reservationStatusName(status) {
   return reservation.statuses.find(([code]) => code === status)?.[1] || '未知状态'
 }

@@ -38,7 +38,9 @@ function decode(res, anonymous, snapshot) {
   }
   if ((res.statusCode === 401 || (body && body.code === 401)) && !anonymous) expired(snapshot)
   if (res.statusCode < 200 || res.statusCode >= 300 || !body || body.code !== 200) {
-    throw new Error((body && body.message) || '请求失败，请稍后重试')
+    const error = new Error((body && body.message) || '请求失败，请稍后重试')
+    error.code = body && body.code
+    throw error
   }
   return body.data
 }

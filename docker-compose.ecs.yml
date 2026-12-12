@@ -139,6 +139,8 @@ services:
 
   https:
     image: nginx:stable-alpine
+    mem_limit: 64m
+    mem_reservation: 16m
     restart: unless-stopped
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN to your domain}
