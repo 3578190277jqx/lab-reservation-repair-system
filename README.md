@@ -2,6 +2,16 @@
 
 基于 Spring Boot + Vue 的毕业设计业务系统，包含网页端、微信原生小程序和共享后端。围绕设备台账、预约排期、审核签到、故障工单与维修记录提供管理功能。
 
+## 流程演示
+
+**两名学生预约同一台设备**　显微镜已被预约至 11:00。另一名学生申请 10:30 开始的时段，系统发现重叠并拒绝写入。改为 11:00 开始后，申请进入待审核状态。
+
+![两名学生预约同一台设备，16 秒循环动画](docs/demo/walkthrough.gif)
+
+[高清 MP4](docs/demo/walkthrough.mp4) · [时段校验](lab-backend/src/main/resources/mapper/ReservationMapper.xml) · [预约锁](lab-backend/src/main/java/com/lab/utils/ReservationLockExecutor.java)
+
+> 动画根据仓库业务逻辑绘制，使用模拟数据，界面为示意图。
+
 ## 功能
 
 - 学生查看设备与排期、申请及取消预约、签到、提交报修、跟踪处理进度。
